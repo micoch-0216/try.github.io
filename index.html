@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>骨動奇雞 - 超慢跑監控</title>
+    <style>
+        :root {
+            --bg-color: #FFF9E1; /* 圖片中的米黃色背景 */
+            --primary-blue: #2196F3;
+            --primary-orange: #FFB74D;
+            --primary-red: #F44336;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", Arial, sans-serif;
+            background-color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* 模擬手機容器 */
+        .phone-container {
+            width: 430px;
+            height: 932px;
+            background-color: var(--bg-color);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 頂部區域 */
+        .header {
+            padding: 40px 20px 20px;
+            text-align: center;
+        }
+
+        .back-btn {
+            position: absolute;
+            top: 50px;
+            left: 20px;
+            font-size: 30px;
+            color: #5D4037;
+            text-decoration: none;
+        }
+
+        #main-title {
+            font-size: 36px;
+            font-weight: bold;
+            color: #5D4037;
+            margin-bottom: 25px;
+        }
+
+        /* 等級按鈕區 */
+        .level-container {
+            display: flex;
+            justify-content: space-around;
+            padding: 0 30px;
+            margin-bottom: 30px;
+        }
+
+        .level-btn {
+            width: 85px;
+            height: 85px;
+            border-radius: 50%;
+            border: none;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+
+        .level-btn:active { transform: scale(0.9); }
+        .btn-blue { background-color: var(--primary-blue); }
+        .btn-orange { background-color: var(--primary-orange); }
+        .btn-red { background-color: var(--primary-red); }
+
+        /* 中間影片區 */
+        .display-area {
+            flex: 1;
+            margin: 0 25px;
+            background-color: #E0E0E0;
+            border-radius: 30px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #webcam, #canvas {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* 鏡像顯示 */
+        }
+
+        /* 相機切換開關 (參考圖二樣式) */
+        .camera-toggle-container {
+            z-index: 10;
+            cursor: pointer;
+        }
+
+        .toggle-bg {
+            width: 120px;
+            height: 60px;
+            background-color: #8E8E8E;
+            border-radius: 30px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding: 5px;
+            transition: background-color 0.3s;
+        }
+
+        .toggle-btn {
+            width: 50px;
+            height: 50px;
+            background-color: #EFEBE9;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.3s;
+        }
+
+        .camera-active .toggle-bg { background-color: var(--primary-orange); }
+        .camera-active .toggle-btn { transform: translateX(60px); }
+
+        /* 圖例說明 (浮動在影片下方) */
+        .legend-overlay {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            display: none; /* 開啟相機後顯示 */
+        }
+
+        .legend-item { display: flex; align-items: center; margin-bottom: 3px; }
+        .dot { width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+
+        /* 底部導航 */
+        .bottom-nav {
+            height: 100px;
+            background-color: #000;
+            border-top-left-radius: 40px;
+            border-top-right-radius: 40px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding-bottom: 20px;
+        }
+
+        .nav-icon { width: 35px; filter: invert(1); opacity: 0.7; }
+        .nav-icon.active { opacity: 1; transform: scale(1.2); }
+        
+        .muscle-btn {
+            width: 70px;
+            height: 70px;
+            background-color: var(--bg-color);
+            border-radius: 50%;
+            margin-top: -60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 5px solid var(--bg-color);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="phone-container">
+        <div class="header">
+            <a href="#" class="back-btn">‹</a>
+            <div id="main-title">超慢跑</div>
+            
+            <div class="level-container">
+                <button class="level-btn btn-blue" onclick="changeLevel('初級超慢跑')">初級</button>
+                <button class="level-btn btn-orange" onclick="changeLevel('中級超慢跑')">中級</button>
+                <button class="level-btn btn-red" onclick="changeLevel('高級超慢跑')">高級</button>
+            </div>
+        </div>
+
+        <div class="display-area" id="displayArea">
+            <video id="webcam" autoplay playsinline></video>
+            <canvas id="canvas"></canvas>
+
+            <div class="camera-toggle-container" id="cameraToggle" onclick="toggleCamera()">
+                <div class="toggle-bg">
+                    <div class="toggle-btn">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                            <circle cx="12" cy="13" r="4"></circle>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="legend-overlay" id="legend">
+                <div class="legend-item"><div class="dot" style="background:#00FF00"></div>軀幹 (綠)</div>
+                <div class="legend-item"><div class="dot" style="background:#FF0000"></div>左側 (紅)</div>
+                <div class="legend-item"><div class="dot" style="background:#00FFFF"></div>右側 (青)</div>
+                <div class="legend-item"><div class="dot" style="background:#FFFF00"></div>臉部 (黃)</div>
+                <div class="legend-item"><div class="dot" style="background:#FF0000; border-radius:50%"></div>關鍵點</div>
+                <div class="legend-item"><div style="border-bottom: 2px dashed #999; width:15px; margin-right:5px"></div>參考線</div>
+            </div>
+        </div>
+
+        <div class="bottom-nav">
+            <img src="https://cdn-icons-png.flaticon.com/512/1946/1946436.png" class="nav-icon" alt="home">
+            <div class="muscle-btn">
+                <img src="https://cdn-icons-png.flaticon.com/512/2964/2964514.png" style="width:40px;" alt="muscle">
+            </div>
+            <img src="https://cdn-icons-png.flaticon.com/512/3112/3112946.png" class="nav-icon" alt="trophy">
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+
+    <script>
+        const mainTitle = document.getElementById('main-title');
+        const videoElement = document.getElementById('webcam');
+        const canvasElement = document.getElementById('canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const cameraToggle = document.getElementById('cameraToggle');
+        const legend = document.getElementById('legend');
+        
+        let camera = null;
+        let isCameraOn = false;
+
+        // 1. 點擊按鈕改變標題
+        function changeLevel(name) {
+            mainTitle.innerText = name;
+        }
+
+        // 2. 初始化 MediaPipe Pose
+        const pose = new Pose({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+        });
+
+        pose.setOptions({
+            modelComplexity: 1,
+            smoothLandmarks: true,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+
+        pose.onResults(onResults);
+
+        // 3. 繪製骨架邏輯
+        function onResults(results) {
+            canvasElement.width = videoElement.videoWidth;
+            canvasElement.height = videoElement.videoHeight;
+            
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            
+            // 繪製格線參考線 (輔助線)
+            drawGrid();
+
+            if (results.poseLandmarks) {
+                // 定義顏色
+                const COLORS = {
+                    trunk: '#00FF00', // 綠色
+                    left: '#FF0000',  // 紅色
+                    right: '#00FFFF', // 青色
+                    face: '#FFFF00'   // 黃色
+                };
+
+                // 繪製連接線
+                // 軀幹
+                drawConnectors(canvasCtx, results.poseLandmarks, [[11,12], [11,23], [12,24], [23,24]], {color: COLORS.trunk, lineWidth: 4});
+                // 左肢
+                drawConnectors(canvasCtx, results.poseLandmarks, [[11,13], [13,15], [23,25], [25,27]], {color: COLORS.left, lineWidth: 4});
+                // 右肢
+                drawConnectors(canvasCtx, results.poseLandmarks, [[12,14], [14,16], [24,26], [26,28]], {color: COLORS.right, lineWidth: 4});
+                // 臉部
+                drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS.filter(c => c[0] <= 10 && c[1] <= 10), {color: COLORS.face, lineWidth: 2});
+
+                // 繪製關鍵點標記
+                drawLandmarks(canvasCtx, results.poseLandmarks, {
+                    color: '#FF0000',
+                    fillColor: '#FFFFFF',
+                    lineWidth: 2,
+                    radius: (data) => data.from ? 0 : 4, // 只標記點
+                });
+            }
+            canvasCtx.restore();
+        }
+
+        function drawGrid() {
+            canvasCtx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            canvasCtx.setLineDash([5, 5]);
+            canvasCtx.beginPath();
+            // 垂直線
+            canvasCtx.moveTo(canvasElement.width/2, 0); canvasCtx.lineTo(canvasElement.width/2, canvasElement.height);
+            // 水平線
+            canvasCtx.moveTo(0, canvasElement.height/2); canvasCtx.lineTo(canvasElement.width, canvasElement.height/2);
+            canvasCtx.stroke();
+            canvasCtx.setLineDash([]);
+        }
+
+        // 4. 相機啟動/關閉切換
+        async function toggleCamera() {
+            if (!isCameraOn) {
+                // 啟動
+                camera = new Camera(videoElement, {
+                    onFrame: async () => {
+                        await pose.send({image: videoElement});
+                    },
+                    width: 430,
+                    height: 932
+                });
+                camera.start();
+                cameraToggle.classList.add('camera-active');
+                legend.style.display = 'block';
+                isCameraOn = true;
+            } else {
+                // 關閉
+                location.reload(); // 最簡單的關閉攝影機並重置畫布方式
+            }
+        }
+    </script>
+</body>
+</html>
